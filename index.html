@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>OllamaAgent</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#212121;--sidebar:#171717;--hover:#2a2a2a;--surface:#2f2f2f;
+  --surface2:#3a3a3a;--border:#3a3a3a;--text:#ececec;--muted:#8e8ea0;
+  --green:#19c37d;--font:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex;height:100vh}
+
+/* SIDEBAR */
+#sidebar{width:260px;min-width:260px;background:var(--sidebar);display:flex;flex-direction:column;padding:8px;overflow:hidden}
+.sb-top{display:flex;align-items:center;justify-content:space-between;padding:6px 6px 10px}
+.sb-logo{font-size:15px;font-weight:600}
+.ib{width:34px;height:34px;border-radius:8px;border:none;background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;transition:background .15s,color .15s}
+.ib:hover{background:var(--hover);color:var(--text)}
+.sb-btn{width:100%;padding:9px 10px;border-radius:8px;border:none;background:transparent;color:var(--text);font-family:var(--font);font-size:13.5px;cursor:pointer;display:flex;align-items:center;gap:9px;transition:background .15s;text-align:left}
+.sb-btn:hover{background:var(--hover)}
+.sb-label{font-size:10.5px;font-weight:600;color:var(--muted);padding:12px 10px 4px;letter-spacing:.5px;text-transform:uppercase}
+.recent{padding:7px 10px;border-radius:8px;font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
+.recent:hover{background:var(--hover);color:var(--text)}
+
+/* Model switcher */
+.model-switch{margin:10px 4px 4px;border-radius:10px;border:1px solid var(--border);overflow:hidden}
+.ms-label{font-size:10.5px;font-weight:600;color:var(--muted);padding:8px 10px 4px;letter-spacing:.5px;text-transform:uppercase;display:block}
+.model-btn{width:100%;padding:8px 10px;border:none;background:transparent;color:var(--muted);font-family:var(--font);font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:background .15s,color .15s;text-align:left}
+.model-btn:hover{background:var(--hover);color:var(--text)}
+.model-btn.active{background:#0d1f10;color:var(--green)}
+.mbadge{font-size:10px;padding:1px 6px;border-radius:8px;margin-left:auto;flex-shrink:0;white-space:nowrap}
+.model-btn.active .mbadge{background:#0a2a12;color:var(--green);border:1px solid #1a5c35}
+.model-btn:not(.active) .mbadge{background:var(--surface);color:var(--muted);border:1px solid var(--border)}
+.ms-divider{height:1px;background:var(--border)}
+
+.sb-bottom{margin-top:auto;border-top:1px solid var(--border);padding-top:6px}
+.status-row{display:flex;align-items:center;gap:7px;padding:6px 10px;font-size:12px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:#f87171;flex-shrink:0}
+.dot.on{background:#4ade80;box-shadow:0 0 5px #4ade8066}
+
+/* MAIN */
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#header{height:50px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0;border-bottom:1px solid #2a2a2a}
+.h-left{display:flex;align-items:center;gap:8px}
+.h-title{font-size:15px;font-weight:600}
+.h-model{font-size:11.5px;color:var(--muted);padding:3px 8px;background:var(--surface);border-radius:6px;font-family:var(--mono);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* MESSAGES */
+#messages{flex:1;overflow-y:auto;padding:16px 0 32px}
+#messages::-webkit-scrollbar{width:5px}
+#messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.msg-wrap{max-width:720px;width:100%;margin:0 auto;padding:0 20px}
+.user-row{display:flex;justify-content:flex-end;margin-bottom:8px}
+.user-bubble{max-width:78%;background:var(--surface);border-radius:18px 18px 4px 18px;padding:11px 16px;font-size:14.5px;line-height:1.6;word-break:break-word}
+.bot-row{display:flex;gap:14px;align-items:flex-start;margin-bottom:8px;padding:8px 0;animation:fu .2s ease both}
+@keyframes fu{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.bot-av{width:28px;height:28px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:2px;font-weight:700;color:#000}
+.bot-body{flex:1;min-width:0;font-size:14.5px;line-height:1.75;color:var(--text)}
+.bot-body p{margin-bottom:8px}
+.bot-body p:last-child{margin-bottom:0}
+.bot-body pre{background:#0d0d0d;border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.55;color:#e6edf3;margin:10px 0}
+.bot-body code{font-family:var(--mono);font-size:12.5px;background:#0d0d0d;border:1px solid var(--border);padding:1px 5px;border-radius:4px;color:#79c0ff}
+.bot-body pre code{background:transparent;border:none;padding:0;color:inherit}
+.bot-body strong{font-weight:600}
+.model-tag{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted);margin-bottom:5px;font-family:var(--mono)}
+.model-tag-dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block}
+.action-pill{display:flex;align-items:flex-start;gap:6px;margin-top:6px;padding:7px 12px;background:#0a1f14;border:1px solid #1a5c35;border-radius:10px;font-size:12px;font-family:var(--mono);color:#4ade80;word-break:break-all;white-space:pre-wrap}
+
+/* media */
+.gen-media{margin-top:10px;border-radius:12px;overflow:hidden;border:1px solid var(--border);max-width:500px}
+.gen-media img,.gen-media video{width:100%;display:block}
+.gen-label{font-size:11px;color:var(--muted);padding:6px 10px;background:var(--surface);display:flex;align-items:center;gap:5px}
+
+/* cursor */
+.cursor{display:inline-block;width:2px;height:1em;background:var(--text);margin-left:1px;animation:bl .6s infinite;vertical-align:text-bottom}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:0}}
+
+/* thinking */
+.thinking{display:flex;gap:4px;padding:6px 0}
+.thinking span{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:td 1.2s infinite ease-in-out}
+.thinking span:nth-child(2){animation-delay:.15s}
+.thinking span:nth-child(3){animation-delay:.3s}
+@keyframes td{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+
+/* EMPTY STATE */
+#empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding-bottom:40px}
+#empty-state h1{font-size:26px;font-weight:600;margin-bottom:24px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:9px;max-width:560px;width:100%;padding:0 16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 15px;cursor:pointer;transition:background .15s,border-color .15s;text-align:left}
+.card:hover{background:var(--surface2);border-color:#555}
+.card-icon{font-size:17px;margin-bottom:5px}
+.card-title{font-size:13px;font-weight:500;margin-bottom:2px}
+.card-sub{font-size:12px;color:var(--muted)}
+
+/* INPUT */
+#input-area{padding:10px 16px 18px;flex-shrink:0}
+.input-box{max-width:720px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.input-box:focus-within{border-color:#555;box-shadow:0 0 0 2px #ffffff0d}
+.input-top{display:flex;align-items:flex-end;padding:10px 12px 4px}
+#user-input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:var(--font);font-size:14.5px;resize:none;max-height:180px;overflow-y:auto;line-height:1.5;padding:3px 0}
+#user-input::placeholder{color:var(--muted)}
+.input-bottom{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 8px}
+.tools{display:flex;gap:4px}
+.tool-btn{display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font);font-size:12px;cursor:pointer;transition:all .15s}
+.tool-btn:hover{background:var(--surface2);color:var(--text);border-color:#555}
+.tool-btn.active{background:#0d1f10;color:var(--green);border-color:#2a5c45}
+#send-btn{width:34px;height:34px;border-radius:8px;border:none;background:var(--text);color:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:opacity .15s,transform .1s;flex-shrink:0}
+#send-btn:hover{opacity:.85}
+#send-btn:active{transform:scale(.92)}
+#send-btn:disabled{opacity:.3;cursor:not-allowed}
+.hint{text-align:center;font-size:11px;color:var(--muted);margin-top:8px;max-width:720px;margin-left:auto;margin-right:auto}
+
+/* spinner */
+.gen-spinner{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:8px 0}
+.spin{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:sp .7s linear infinite;flex-shrink:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="sb-top">
+    <span class="sb-logo">OllamaAgent</span>
+    <button class="ib" onclick="newChat()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <button class="sb-btn" onclick="newChat()">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+    New chat
+  </button>
+  <button class="sb-btn">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    Search chats
+  </button>
+
+  <div class="model-switch">
+    <span class="ms-label">Model</span>
+    <button class="model-btn active" id="btn-fast" onclick="switchModel('fast')">
+      ⚡ Fast
+      <span class="mbadge" id="badge-fast">qwen2.5-coder:7b</span>
+    </button>
+    <div class="ms-divider"></div>
+    <button class="model-btn" id="btn-big" onclick="switchModel('big')">
+      🧠 Powerful
+      <span class="mbadge" id="badge-big">gpt-oss:120b-cloud</span>
+    </button>
+  </div>
+
+  <div class="sb-label">Recents</div>
+  <div class="recent">Snake game</div>
+  <div class="recent">Web scraper</div>
+  <div class="recent">System info script</div>
+
+  <div class="sb-bottom">
+    <div class="status-row">
+      <div class="dot" id="sdot"></div>
+      <span id="stxt">Checking…</span>
+    </div>
+    <div class="status-row" style="padding-top:0">
+      <span style="font-size:11px;font-family:var(--mono);color:var(--muted)" id="active-lbl">—</span>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="header">
+    <div class="h-left">
+      <span class="h-title">OllamaAgent</span>
+      <span class="h-model" id="hmodel">—</span>
+    </div>
+    <div>
+      <button class="ib" onclick="newChat()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="messages"><div id="empty-state">
+    <h1>What's on your mind today?</h1>
+    <div class="cards">
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">🐍</div><div class="card-title">Make a snake game</div><div class="card-sub">in ~/Downloads using pygame</div></div>
+      <div class="card" onclick="useCard(this,'image')"><div class="card-icon">🖼️</div><div class="card-title">Generate an image</div><div class="card-sub">of a futuristic city at night</div></div>
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">🎮</div><div class="card-title">Make a Tetris game</div><div class="card-sub">in ~/Downloads using pygame</div></div>
+      <div class="card" onclick="useCard(this,'video')"><div class="card-icon">🎬</div><div class="card-title">Generate a video</div><div class="card-sub">of waves crashing on a beach</div></div>
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">🕷️</div><div class="card-title">Write a web scraper</div><div class="card-sub">saves results to CSV in ~/Downloads</div></div>
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">📊</div><div class="card-title">System info dashboard</div><div class="card-sub">CPU, RAM, disk usage script</div></div>
+    </div>
+  </div></div>
+
+  <div id="input-area">
+    <div class="input-box">
+      <div class="input-top">
+        <textarea id="user-input" rows="1" placeholder="Ask anything" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      </div>
+      <div class="input-bottom">
+        <div class="tools">
+          <button class="tool-btn active" id="btn-chat" onclick="setMode('chat')">💬 Chat</button>
+          <button class="tool-btn" id="btn-image" onclick="setMode('image')">🖼️ Image</button>
+          <button class="tool-btn" id="btn-video" onclick="setMode('video')">🎬 Video</button>
+        </div>
+        <button id="send-btn" onclick="sendMessage()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="hint">100% local · free forever · Images & video via Pollinations AI</div>
+  </div>
+</div>
+
+<script>
+let mode='chat', modelType='fast', isStreaming=false, currentModel='';
+
+// Status
+async function checkStatus(){
+  try{
+    const r=await fetch('/status');const d=await r.json();
+    const dot=document.getElementById('sdot');
+    if(d.ollama==='online'){
+      dot.classList.add('on');
+      document.getElementById('stxt').textContent='Ollama online';
+      document.getElementById('badge-fast').textContent=d.chat||'qwen2.5-coder:7b';
+      document.getElementById('badge-big').textContent=d.big||'gpt-oss:120b-cloud';
+      currentModel=d.active;
+      document.getElementById('hmodel').textContent=d.active;
+      document.getElementById('active-lbl').textContent=d.active;
+    }else{dot.classList.remove('on');document.getElementById('stxt').textContent='Ollama offline';}
+  }catch{}
+}
+checkStatus();setInterval(checkStatus,8000);
+
+// Model switch
+async function switchModel(type){
+  modelType=type;
+  document.getElementById('btn-fast').classList.toggle('active',type==='fast');
+  document.getElementById('btn-big').classList.toggle('active',type==='big');
+  const name=document.getElementById(type==='fast'?'badge-fast':'badge-big').textContent;
+  try{
+    await fetch('/set_model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:name})});
+    currentModel=name;
+    document.getElementById('hmodel').textContent=name;
+    document.getElementById('active-lbl').textContent=name;
+  }catch{}
+  newChat();
+}
+
+// Mode
+function setMode(m){
+  mode=m;
+  ['chat','image','video'].forEach(x=>document.getElementById('btn-'+x).classList.toggle('active',x===m));
+  const ph={chat:'Ask anything',image:'Describe the image you want…',video:'Describe the video you want…'};
+  document.getElementById('user-input').placeholder=ph[m];
+}
+
+// Helpers
+function autoResize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,180)+'px'}
+function handleKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}}
+function useCard(el,cm){setMode(cm);document.getElementById('user-input').value=el.querySelector('.card-title').textContent+' '+el.querySelector('.card-sub').textContent;sendMessage()}
+function newChat(){fetch('/clear',{method:'POST'});document.getElementById('messages').innerHTML='';showEmpty()}
+function showEmpty(){
+  document.getElementById('messages').innerHTML=`<div id="empty-state">
+    <h1>What's on your mind today?</h1>
+    <div class="cards">
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">🐍</div><div class="card-title">Make a snake game</div><div class="card-sub">in ~/Downloads using pygame</div></div>
+      <div class="card" onclick="useCard(this,'image')"><div class="card-icon">🖼️</div><div class="card-title">Generate an image</div><div class="card-sub">of a futuristic city at night</div></div>
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">🎮</div><div class="card-title">Make a Tetris game</div><div class="card-sub">in ~/Downloads using pygame</div></div>
+      <div class="card" onclick="useCard(this,'video')"><div class="card-icon">🎬</div><div class="card-title">Generate a video</div><div class="card-sub">of waves crashing on a beach</div></div>
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">🕷️</div><div class="card-title">Write a web scraper</div><div class="card-sub">saves results to CSV in ~/Downloads</div></div>
+      <div class="card" onclick="useCard(this,'chat')"><div class="card-icon">📊</div><div class="card-title">System info dashboard</div><div class="card-sub">CPU, RAM, disk usage script</div></div>
+    </div>
+  </div>`;
+}
+function removeEmpty(){document.getElementById('empty-state')?.remove()}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function renderMd(text){
+  text=text.replace(/<ACTION>[\s\S]*?<\/ACTION>/g,'').trim();
+  text=text.replace(/```[\w]*\n?([\s\S]*?)```/g,(_,c)=>`<pre><code>${esc(c.trim())}</code></pre>`);
+  text=text.replace(/`([^`\n]+)`/g,(_,c)=>`<code>${esc(c)}</code>`);
+  text=text.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  text=text.split(/\n\n+/).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+  return text;
+}
+
+function appendUser(text){
+  removeEmpty();
+  const msgs=document.getElementById('messages');
+  const w=document.createElement('div');w.className='msg-wrap';
+  w.innerHTML=`<div class="user-row"><div class="user-bubble">${esc(text)}</div></div>`;
+  msgs.appendChild(w);msgs.scrollTop=msgs.scrollHeight;
+}
+
+function createBot(modelName){
+  removeEmpty();
+  const msgs=document.getElementById('messages');
+  const w=document.createElement('div');w.className='msg-wrap';
+  const id='bot-'+Date.now();
+  w.innerHTML=`<div class="bot-row"><div class="bot-av">✦</div><div class="bot-body" id="${id}">
+    <div class="model-tag"><span class="model-tag-dot"></span>${esc(modelName||'ollama')}</div>
+    <div class="thinking"><span></span><span></span><span></span></div>
+  </div></div>`;
+  msgs.appendChild(w);msgs.scrollTop=msgs.scrollHeight;
+  return id;
+}
+
+function getTag(id){return document.getElementById(id)?.querySelector('.model-tag')?.outerHTML||''}
+
+function updateBot(id,raw,cursor=true){
+  const el=document.getElementById(id);if(!el)return;
+  el.innerHTML=getTag(id)+renderMd(raw)+(cursor?'<span class="cursor"></span>':'');
+  document.getElementById('messages').scrollTop=document.getElementById('messages').scrollHeight;
+}
+
+function finalizeBot(id,raw,actions=[],mediaHtml=''){
+  const el=document.getElementById(id);if(!el)return;
+  let html=getTag(id)+renderMd(raw);
+  if(mediaHtml)html+=mediaHtml;
+  actions.forEach(a=>{html+=`<div class="action-pill">${esc(a)}</div>`});
+  el.innerHTML=html;
+  document.getElementById('messages').scrollTop=document.getElementById('messages').scrollHeight;
+}
+
+function showSpinner(id,label){
+  const el=document.getElementById(id);if(!el)return;
+  el.innerHTML=getTag(id)+`<div class="gen-spinner"><div class="spin"></div>${esc(label)}</div>`;
+}
+
+async function doImage(prompt,botId){
+  showSpinner(botId,`Generating image: "${prompt}"…`);
+  try{
+    const r=await fetch('/generate_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});
+    const d=await r.json();
+    if(d.error)finalizeBot(botId,`⚠️ ${d.error}`);
+    else{
+      const html=`<div class="gen-media"><img src="${d.image_url}" alt="${esc(prompt)}"/><div class="gen-label">🖼️ ${esc(prompt)}</div></div>`;
+      finalizeBot(botId,'Here\'s your generated image:',[],html);
+    }
+  }catch(e){finalizeBot(botId,`❌ ${e.message}`);}
+}
+
+async function doVideo(prompt,botId){
+  showSpinner(botId,`Generating video: "${prompt}" — takes ~30s…`);
+  try{
+    const r=await fetch('/generate_video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});
+    const d=await r.json();
+    if(d.error)finalizeBot(botId,`⚠️ ${d.error}`);
+    else{
+      const html=`<div class="gen-media"><video controls autoplay loop muted><source src="${d.video_url}" type="video/mp4"/></video><div class="gen-label">🎬 ${esc(prompt)}</div></div>`;
+      finalizeBot(botId,'Here\'s your generated video:',[],html);
+    }
+  }catch(e){finalizeBot(botId,`❌ ${e.message}`);}
+}
+
+async function sendMessage(){
+  if(isStreaming)return;
+  const input=document.getElementById('user-input');
+  const msg=input.value.trim();if(!msg)return;
+  input.value='';input.style.height='auto';
+  isStreaming=true;document.getElementById('send-btn').disabled=true;
+  appendUser(msg);
+  const botId=createBot(currentModel);
+  if(mode==='image'){await doImage(msg,botId);isStreaming=false;document.getElementById('send-btn').disabled=false;return;}
+  if(mode==='video'){await doVideo(msg,botId);isStreaming=false;document.getElementById('send-btn').disabled=false;return;}
+  let raw='';
+  try{
+    const resp=await fetch('/chat_stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+    const reader=resp.body.getReader();const dec=new TextDecoder();let buf='';
+    while(true){
+      const{done,value}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n');buf=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;
+        try{
+          const p=JSON.parse(line.slice(6));
+          if(p.error){finalizeBot(botId,`⚠️ ${p.error}`);break;}
+          if(p.token){raw+=p.token;updateBot(botId,raw,true);}
+          if(p.done){finalizeBot(botId,raw,p.actions||[]);}
+        }catch{}
+      }
+    }
+  }catch(e){finalizeBot(botId,`❌ ${e.message}`);}
+  isStreaming=false;document.getElementById('send-btn').disabled=false;
+  document.getElementById('user-input').focus();
+}
+</script>
+</body>
+</html>
